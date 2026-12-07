@@ -1,0 +1,24 @@
+// lask-module-types — refinement types for the values a task runner
+// passes around: ports, hosts, egress entries, versions, digests,
+// platforms, durations, and the names of Kubernetes and cloud objects.
+//
+// Each type is proved (`where`, lask spec 4.7): `lask check` proves
+// every value a program gives one, and a value from the command line or
+// read with `cast` is checked when it arrives. `assumed` holds the same
+// types written with `where!!`, for a library's parameters, which put
+// nothing on a caller that has not proven its value. See README.md.
+
+export {
+  Positive, NonNegative, Natural, PositiveInt, Percent, Fraction, Port, ExitStatus,
+  NonEmpty, EnvVarName, PortString,
+  Ipv4, Cidr4, Hostname, Egress, HttpUrl, HttpsUrl, Email,
+  AccessMode, BaseAccess, RelativePath,
+  Semver, VersionTag, Sha256, ImageDigest, GitSha, ImageTag,
+  OciPlatform, GoOs, GoArch, Duration,
+  DnsLabel, DnsSubdomain,
+  AwsRegion, AwsAccountId, GcpProjectId, GcpRegion
+} from "./lib/proved.lask"
+
+// The same types, assumed: `import { assumed } from "types"`, then
+// `--egress: Array<assumed.Egress> | Null`.
+export * as assumed from "./lib/assumed.lask"

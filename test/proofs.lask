@@ -1,0 +1,31 @@
+// What the prover proves of these types: each function below is a
+// crossing `lask check` must prove, so a change to a predicate that the
+// prover can no longer follow fails here.
+//
+//   lask check --module test/proofs.lask
+
+import * as t from "../main.lask"
+
+// A test narrows a number into a port.
+port_or_default(n: Number): t.Port = n >= 1 && n <= 65535 && is_integer(n) ? n : 8080
+
+// A type is known of a value that holds a narrower one.
+port_is_natural(p: t.Port): t.Natural = p
+whole_is_positive(n: t.PositiveInt): t.Positive = n
+label_is_subdomain(l: t.DnsLabel): t.DnsSubdomain = l
+
+// Arithmetic of whole numbers stays whole.
+next(n: t.PositiveInt): t.PositiveInt = n + 1
+
+// A comparison narrows a string to one of a closed set.
+access_mode(m: String): t.AccessMode = m == "ro" || m == "none" ? m : "rw"
+
+// A literal is decided where it is written.
+default_port: t.Port = 443
+default_egress: Array<t.Egress> = ["registry.npmjs.org:443", "*.github.com:443"]
+
+// Not yet: the values of a table written out are not known to the
+// prover (lask spec 4.7 knows the parts of array and record literals),
+// so `base: t.BaseAccess = { ".": "ro" }` is not proven. A table is
+// given to an assumed BaseAccess, or a mode alone to a proved one.
+default_access: t.BaseAccess = "ro"

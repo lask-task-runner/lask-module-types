@@ -1,0 +1,539 @@
+// Self-test of the types in main.lask, with no Docker:
+//
+//   lask eval --module test/selftest.lask all
+//
+// Each case gives a type values it must take and values it must refuse,
+// and checks both against the proved type and against the assumed one
+// of the same name, so that the two keep one predicate. A value reaches
+// the type through `cast`, which the prover does not hold to the type
+// (lask spec 4.7), so the check at run time is what is tested.
+
+import * as t from "../main.lask"
+import { assumed } from "../main.lask"
+
+// One type, two checks of it and the values each check must agree on.
+type Case = Record<
+  name: String,
+  proved: Function<Any, Bool>,
+  assumed: Function<Any, Bool>,
+  holds: Array<Any>,
+  breaks: Array<Any>
+>
+
+// Whether check takes v: false when the cast into its type fails.
+internal takes(check: Function<Any, Bool>, v: Any): Bool =
+  try { check(v) } catch (e) { false }
+
+// The values of a case on which a check disagrees with the case.
+internal wrong(c: Case, check: Function<Any, Bool>): Array<Any> =
+  concat_array(
+    filter(c.holds, \(v: Any) -> !takes(check, v)),
+    filter(c.breaks, \(v: Any) -> takes(check, v))
+  )
+
+// One line for a case, or a failure that names the values in question.
+internal verdict(c: Case): String = do {
+  p = wrong(c, c.proved)
+  a = wrong(c, c.assumed)
+  if (size(p) == 0 && size(a) == 0) {
+    "ok  #{c.name}: #{size(c.holds)} taken, #{size(c.breaks)} refused"
+  } else {
+    fail(error(1, "FAIL #{c.name}: proved is wrong on #{to_json(p)}, assumed on #{to_json(a)}"))
+  }
+}
+
+// Every case, in order; fails at the first type that is wrong.
+//
+// @return One line per type.
+all(): Array<String> = map(cases, verdict)
+
+internal cases: Array<Case> = [
+  {
+    name: "Positive",
+    proved: \(v: Any) -> do {
+      x: t.Positive = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Positive = cast(v)
+      true
+    },
+    holds: [1, 0.5, 1000000000],
+    breaks: [0, -1, -0.5]
+  },
+  {
+    name: "NonNegative",
+    proved: \(v: Any) -> do {
+      x: t.NonNegative = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.NonNegative = cast(v)
+      true
+    },
+    holds: [0, 1, 0.25],
+    breaks: [-1, -0.001]
+  },
+  {
+    name: "Natural",
+    proved: \(v: Any) -> do {
+      x: t.Natural = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Natural = cast(v)
+      true
+    },
+    holds: [0, 1, 42],
+    breaks: [-1, 1.5]
+  },
+  {
+    name: "PositiveInt",
+    proved: \(v: Any) -> do {
+      x: t.PositiveInt = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.PositiveInt = cast(v)
+      true
+    },
+    holds: [1, 3, 1000],
+    breaks: [0, -2, 2.5]
+  },
+  {
+    name: "Percent",
+    proved: \(v: Any) -> do {
+      x: t.Percent = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Percent = cast(v)
+      true
+    },
+    holds: [0, 50, 99.9, 100],
+    breaks: [-1, 100.5]
+  },
+  {
+    name: "Fraction",
+    proved: \(v: Any) -> do {
+      x: t.Fraction = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Fraction = cast(v)
+      true
+    },
+    holds: [0, 0.5, 1],
+    breaks: [-0.1, 1.1]
+  },
+  {
+    name: "Port",
+    proved: \(v: Any) -> do {
+      x: t.Port = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Port = cast(v)
+      true
+    },
+    holds: [1, 80, 443, 65535],
+    breaks: [0, 65536, 80.5, -80]
+  },
+  {
+    name: "ExitStatus",
+    proved: \(v: Any) -> do {
+      x: t.ExitStatus = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.ExitStatus = cast(v)
+      true
+    },
+    holds: [0, 1, 255],
+    breaks: [256, -1, 1.5]
+  },
+  {
+    name: "NonEmpty",
+    proved: \(v: Any) -> do {
+      x: t.NonEmpty = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.NonEmpty = cast(v)
+      true
+    },
+    holds: ["a", " "],
+    breaks: [""]
+  },
+  {
+    name: "EnvVarName",
+    proved: \(v: Any) -> do {
+      x: t.EnvVarName = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.EnvVarName = cast(v)
+      true
+    },
+    holds: ["PATH", "_X", "aws_region", "TF_VAR_a1"],
+    breaks: ["", "1X", "A-B", "A B", "A=B"]
+  },
+  {
+    name: "PortString",
+    proved: \(v: Any) -> do {
+      x: t.PortString = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.PortString = cast(v)
+      true
+    },
+    holds: ["1", "80", "5432", "9999", "10000", "59999", "64999", "65499", "65529", "65535"],
+    breaks: ["", "0", "08", "80\n81", "65536", "65540", "65600", "66000", "70000", "100000", "80 ", "pg"]
+  },
+  {
+    name: "Ipv4",
+    proved: \(v: Any) -> do {
+      x: t.Ipv4 = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Ipv4 = cast(v)
+      true
+    },
+    holds: ["0.0.0.0", "10.0.0.1", "127.0.0.1", "192.168.255.255", "255.255.255.255"],
+    breaks: ["256.0.0.1", "10.0.0", "10.0.0.01", "1.2.3.4.5", "a.b.c.d", ""]
+  },
+  {
+    name: "Cidr4",
+    proved: \(v: Any) -> do {
+      x: t.Cidr4 = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Cidr4 = cast(v)
+      true
+    },
+    holds: ["10.0.0.0/8", "0.0.0.0/0", "192.168.1.0/24", "10.1.2.3/32"],
+    breaks: ["10.0.0.0", "10.0.0.0/33", "10.0.0.0/", "300.0.0.0/8"]
+  },
+  {
+    name: "Hostname",
+    proved: \(v: Any) -> do {
+      x: t.Hostname = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Hostname = cast(v)
+      true
+    },
+    holds: ["localhost", "db", "api.example.com", "a-b.c1", "10.0.0.1"],
+    breaks: ["", "-a.com", "a-.com", "a..com", "a_b.com", "a.com.", "*.example.com", "#{repeat("a", 64)}.com", "a\nb"]
+  },
+  {
+    name: "Egress",
+    proved: \(v: Any) -> do {
+      x: t.Egress = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Egress = cast(v)
+      true
+    },
+    holds: [
+      "registry.npmjs.org:443", "*.github.com:443", "example.com.:80", "_dmarc.example.com:53",
+      "10.0.0.1:8080", "[2001:db8::1]:443", "Example.COM:443", "xn--bcher-kva.example:443", "a.b:65535"
+    ],
+    breaks: [
+      "example.com", "*:443", "example.com:0", "example.com:65536", "example.com:080",
+      "10.0.0.0/8:443", "http://x.com:80", "-a.com:443", "a-.com:443", "a..com:443",
+      "*.*.com:443", "x.com:443/path", "", "evil\nregistry.npmjs.org:443", "registry.npmjs.org:443\n"
+    ]
+  },
+  {
+    name: "HttpUrl",
+    proved: \(v: Any) -> do {
+      x: t.HttpUrl = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.HttpUrl = cast(v)
+      true
+    },
+    holds: ["http://example.com", "https://example.com/a/b?c=d#e", "https://localhost:8080/", "https://x.io?q=1"],
+    breaks: ["https://ok.com\nftp://x", "ftp://example.com", "https://", "example.com", "https://a b.com", "https://user@x.com", "https:///path"]
+  },
+  {
+    name: "HttpsUrl",
+    proved: \(v: Any) -> do {
+      x: t.HttpsUrl = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.HttpsUrl = cast(v)
+      true
+    },
+    holds: ["https://example.com", "https://hooks.slack.com/services/T0/B0/x"],
+    breaks: ["http://example.com", "https://", "https://a b"]
+  },
+  {
+    name: "Email",
+    proved: \(v: Any) -> do {
+      x: t.Email = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Email = cast(v)
+      true
+    },
+    holds: ["a@b.co", "first.last+tag@example.com"],
+    breaks: ["a@b", "@b.co", "a@@b.co", "a b@c.co", ""]
+  },
+  {
+    name: "AccessMode",
+    proved: \(v: Any) -> do {
+      x: t.AccessMode = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.AccessMode = cast(v)
+      true
+    },
+    holds: ["rw", "ro", "none"],
+    breaks: ["wr", "RO", "", "read"]
+  },
+  {
+    name: "BaseAccess",
+    proved: \(v: Any) -> do {
+      x: t.BaseAccess = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.BaseAccess = cast(v)
+      true
+    },
+    holds: ["ro", { ".": "ro", "dist": "rw" }, { ".": "none" }],
+    breaks: ["write", { ".": "ro", "dist": "write" }, 1]
+  },
+  {
+    name: "RelativePath",
+    proved: \(v: Any) -> do {
+      x: t.RelativePath = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.RelativePath = cast(v)
+      true
+    },
+    holds: [".", "dist", "a/b.txt", "./src", "..a", "a/..b", ".terraform"],
+    breaks: ["", "/etc", "..", "../x", "a/../b", "a/.."]
+  },
+  {
+    name: "Semver",
+    proved: \(v: Any) -> do {
+      x: t.Semver = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Semver = cast(v)
+      true
+    },
+    holds: ["0.0.0", "1.4.2", "10.20.30", "2.0.0-rc.1", "1.0.0-alpha.beta-1", "1.0.0+build.7", "1.0.0-0A.is.legal+exp.sha.5114f85"],
+    breaks: ["1.4", "v1.4.2", "01.0.0", "1.0.0-01", "1.0.0-", "1.0.0+", "1.0.0-a..b", "1.0.0 ", "1.0.0\nx"]
+  },
+  {
+    name: "VersionTag",
+    proved: \(v: Any) -> do {
+      x: t.VersionTag = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.VersionTag = cast(v)
+      true
+    },
+    holds: ["v0.1.0", "v1.4.2", "v2.0.0-rc.1"],
+    breaks: ["1.4.2", "v1.4", "V1.4.2", "v01.4.2"]
+  },
+  {
+    name: "Sha256",
+    proved: \(v: Any) -> do {
+      x: t.Sha256 = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Sha256 = cast(v)
+      true
+    },
+    holds: [repeat("a", 64), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+    breaks: [repeat("a", 63), repeat("A", 64), "sha256:#{repeat("a", 64)}", "\n#{repeat("a", 64)}"]
+  },
+  {
+    name: "ImageDigest",
+    proved: \(v: Any) -> do {
+      x: t.ImageDigest = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.ImageDigest = cast(v)
+      true
+    },
+    holds: ["sha256:#{repeat("0", 64)}"],
+    breaks: [repeat("0", 64), "sha512:#{repeat("0", 64)}", "sha256:#{repeat("0", 63)}"]
+  },
+  {
+    name: "GitSha",
+    proved: \(v: Any) -> do {
+      x: t.GitSha = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.GitSha = cast(v)
+      true
+    },
+    holds: ["fb0ebe2f8f0e5a1c9d1e2f3a4b5c6d7e8f9a0b1c"],
+    breaks: ["fb0ebe2", repeat("g", 40), repeat("A", 40)]
+  },
+  {
+    name: "ImageTag",
+    proved: \(v: Any) -> do {
+      x: t.ImageTag = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.ImageTag = cast(v)
+      true
+    },
+    holds: ["latest", "1.27.2-trixie", "v1.0.0", "_x", repeat("a", 128)],
+    breaks: ["", ".x", "-x", "a:b", "a/b", repeat("a", 129)]
+  },
+  {
+    name: "OciPlatform",
+    proved: \(v: Any) -> do {
+      x: t.OciPlatform = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.OciPlatform = cast(v)
+      true
+    },
+    holds: ["linux/amd64", "linux/arm64", "linux/arm/v7", "linux/arm64/v8", "windows/amd64"],
+    breaks: ["linux", "linux/", "Linux/amd64", "linux/arm/7", "linux/arm/v7/x"]
+  },
+  {
+    name: "GoOs",
+    proved: \(v: Any) -> do {
+      x: t.GoOs = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.GoOs = cast(v)
+      true
+    },
+    holds: ["linux", "darwin", "windows", "wasip1"],
+    breaks: ["macos", "win", "Linux"]
+  },
+  {
+    name: "GoArch",
+    proved: \(v: Any) -> do {
+      x: t.GoArch = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.GoArch = cast(v)
+      true
+    },
+    holds: ["amd64", "arm64", "386", "riscv64"],
+    breaks: ["x86_64", "aarch64", "x64"]
+  },
+  {
+    name: "Duration",
+    proved: \(v: Any) -> do {
+      x: t.Duration = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.Duration = cast(v)
+      true
+    },
+    holds: ["90s", "1h30m", "1.5s", "250ms", "10us", "1h0m0s"],
+    breaks: ["", "90", "1d", "s", "1.s", "-1s", "1h 30m"]
+  },
+  {
+    name: "DnsLabel",
+    proved: \(v: Any) -> do {
+      x: t.DnsLabel = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.DnsLabel = cast(v)
+      true
+    },
+    holds: ["default", "kube-system", "a", "a1", repeat("a", 63)],
+    breaks: ["", "-a", "a-", "A", "a.b", "a_b", repeat("a", 64)]
+  },
+  {
+    name: "DnsSubdomain",
+    proved: \(v: Any) -> do {
+      x: t.DnsSubdomain = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.DnsSubdomain = cast(v)
+      true
+    },
+    holds: ["app-config", "app.config.v1", "a"],
+    breaks: ["", "app..config", ".app", "app.", "App", "a_b"]
+  },
+  {
+    name: "AwsRegion",
+    proved: \(v: Any) -> do {
+      x: t.AwsRegion = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.AwsRegion = cast(v)
+      true
+    },
+    holds: ["us-east-1", "ap-northeast-1", "eu-central-2", "us-gov-west-1", "cn-north-1", "us-iso-east-1", "us-isob-east-1", "ap-southeast-5"],
+    breaks: ["us-east", "useast1", "US-EAST-1", "us-east-1a", "tokyo"]
+  },
+  {
+    name: "AwsAccountId",
+    proved: \(v: Any) -> do {
+      x: t.AwsAccountId = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.AwsAccountId = cast(v)
+      true
+    },
+    holds: ["123456789012", "000000000000"],
+    breaks: ["12345678901", "1234567890123", "12345678901a"]
+  },
+  {
+    name: "GcpProjectId",
+    proved: \(v: Any) -> do {
+      x: t.GcpProjectId = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.GcpProjectId = cast(v)
+      true
+    },
+    holds: ["my-project", "abcdef", "prod-123456"],
+    breaks: ["abcde", "1project", "my-project-", "My-Project", repeat("a", 31)]
+  },
+  {
+    name: "GcpRegion",
+    proved: \(v: Any) -> do {
+      x: t.GcpRegion = cast(v)
+      true
+    },
+    assumed: \(v: Any) -> do {
+      x: assumed.GcpRegion = cast(v)
+      true
+    },
+    holds: ["us-central1", "asia-northeast1", "northamerica-northeast2", "europe-west4"],
+    breaks: ["us-central", "us-central1-a", "uscentral1"]
+  }
+]
