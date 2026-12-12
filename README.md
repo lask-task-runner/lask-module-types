@@ -15,7 +15,7 @@ release(--version: t.VersionTag, --replicas: t.PositiveInt = 2, --region: t.AwsR
 E-CLI-USAGE: the argument --version is "1.0", which is not a VersionTag (it does not satisfy '...')
 ```
 
-Requires Lask 0.21.0 or later.
+Requires Lask 0.23.0 or later.
 
 ## Install
 

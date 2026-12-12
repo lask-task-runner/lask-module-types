@@ -94,7 +94,7 @@ type AccessMode = String where!! contains_array(["rw", "ro", "none"], it)
 // or a table from paths relative to it to modes, where the longest key
 // that is a path or one of its ancestors wins and "." is required:
 // {".": "ro", "dist": "rw"} (lask spec 10.2).
-type BaseAccess = AccessMode | Map<AccessMode>
+type BaseAccess = AccessMode | Map<String, AccessMode>
 
 // A path relative to the directory it is read from that stays inside
 // it: not empty, not absolute, and with no `..` part.
